@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>MCQ Blitz — Rapid Practice</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root{
+      --bg:#0f1220; --card:#171a2b; --ink:#e8ecff; --muted:#aab2d5;
+      --acc:#5b8cff; --acc2:#22c55e; --bad:#ef4444; --warn:#f59e0b;
+      --chip:#232846; --chip2:#1c213e;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#0e1020 0%,#0b0d19 100%);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif}
+    header{position:sticky;top:0;z-index:5;background:#0d1020cc;backdrop-filter:blur(6px);border-bottom:1px solid #1f2440}
+    .wrap{max-width:1100px;margin:0 auto;padding:16px}
+    .bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .title{font-weight:700;letter-spacing:0.3px}
+    .spacer{flex:1}
+    select, input[type="number"], button{
+      background:var(--chip);color:var(--ink);border:1px solid #2a3159;border-radius:10px;
+      padding:10px 12px;font-size:14px
+    }
+    button.primary{background:var(--acc);border-color:#3c6cf5;color:white}
+    button.good{background:var(--acc2);border-color:#16a34a;color:white}
+    button.warn{background:var(--warn);border-color:#d97706;color:black}
+    button.ghost{background:transparent;border-color:#2a3159}
+    button:disabled{opacity:0.6;cursor:not-allowed}
+    main{max-width:1100px;margin:18px auto;padding:0 16px}
+    .panel{background:var(--card);border:1px solid #23284a;border-radius:14px;padding:18px}
+    .controls{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 14px}
+    .meta{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;color:var(--muted);font-size:14px}
+    .progress{height:8px;background:#1b203b;border-radius:999px;overflow:hidden}
+    .progress > div{height:100%;background:linear-gradient(90deg,#4f8bff,#22c55e);width:0%}
+    .qtext{font-size:20px;line-height:1.45;margin:8px 0 14px}
+    .choices{display:grid;grid-template-columns:1fr;gap:10px}
+    .choice{border:1px solid #2a3159;border-radius:12px;background:var(--chip2);padding:12px 14px;text-align:left;cursor:pointer;transition:transform .02s ease}
+    .choice:hover{transform:translateY(-1px)}
+    .choice.correct{outline:2px solid #22c55e;background:#14251a}
+    .choice.wrong{outline:2px solid #ef4444;background:#2a1620}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .pill{background:#1b2141;border:1px solid #2a3159;border-radius:999px;padding:6px 10px;font-size:12px;color:var(--muted)}
+    .kbd{font-family:ui-monospace,Menlo,Consolas,monospace;background:#0e1330;border:1px solid #2a3159;border-bottom-color:#1b2141;border-radius:6px;padding:2px 6px;color:#c9d1ff}
+    .hidden{display:none}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{border-bottom:1px solid #262b4b;padding:8px 6px;text-align:left;font-size:14px}
+    th{color:#c8d0ff}
+    .ok{color:#22c55e}
+    .bad{color:#ef4444}
+    .stat{display:flex;gap:8px;align-items:center}
+    .stat > div{background:#141a34;border:1px solid #262b4b;border-radius:12px;padding:12px 14px}
+    .big{font-size:28px;font-weight:700}
+    .muted{color:var(--muted)}
+    footer{max-width:1100px;margin:10px auto 32px;padding:0 16px;color:var(--muted);font-size:13px}
+    @media(min-width:760px){ .choices{grid-template-columns:1fr 1fr} }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="title">MCQ Blitz</div>
+      <div class="spacer"></div>
+      <button id="importBtn" class="ghost">Import JSON</button>
+      <button id="exportWrongBtn" class="ghost">Export Wrong</button>
+      <button id="helpBtn" class="ghost">Help</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="panel" id="setupView">
+      <div class="row controls">
+        <select id="subjectSel"></select>
+        <input id="countInput" type="number" min="1" max="200" value="20" />
+        <button id="startBtn" class="primary">Start Quiz</button>
+        <button id="endlessBtn" class="warn">Spam Mode</button>
+        <label class="pill"><input type="checkbox" id="instantCb" checked /> Instant feedback</label>
+        <label class="pill"><input type="checkbox" id="autonextCb" checked /> Auto‑advance</label>
+        <label class="pill"><input type="checkbox" id="shuffleCb" checked /> Shuffle</label>
+      </div>
+      <div class="meta">
+        <div>Pick a subject, choose a count, and press Start to begin rapid multiple‑choice practice.</div>
+      </div>
+      <div class="progress"><div id="setupProg"></div></div>
+    </div>
+
+    <div class="panel hidden" id="quizView">
+      <div class="row controls">
+        <button id="prevBtn" class="ghost">Prev</button>
+        <button id="nextBtn" class="ghost">Next</button>
+        <button id="flagBtn" class="ghost">Flag</button>
+        <button id="finishBtn" class="warn">Finish</button>
+        <div class="spacer"></div>
+        <div class="pill">Q <span id="qPos">1</span>/<span id="qTotal">1</span></div>
+        <div class="pill">Streak <span id="streak">0</span></div>
+        <div class="pill">Time <span id="clock">0.0s</span></div>
+        <div class="pill">Score <span id="score">0</span></div>
+      </div>
+
+      <div class="qtext" id="qText"></div>
+      <div class="choices" id="choices"></div>
+      <div class="meta" id="explainBox"></div>
+      <div class="progress"><div id="prog"></div></div>
+
+      <div class="meta">
+        <div class="pill">Shortcuts: <span class="kbd">1</span>-<span class="kbd">6</span> pick, <span class="kbd">Enter</span> next, <span class="kbd">Backspace</span> prev, <span class="kbd">S</span> spam, <span class="kbd">H</span> help</div>
+      </div>
+    </div>
+
+    <div class="panel hidden" id="resultView">
+      <div class="row controls">
+        <button id="retryWrongBtn" class="good">Retry Incorrect</button>
+        <button id="newQuizBtn" class="primary">New Quiz</button>
+      </div>
+      <div class="row stat">
+        <div><div class="big" id="resScore">0%</div><div class="muted">Score</div></div>
+        <div><div class="big" id="resCorrect">0</div><div class="muted">Correct</div></div>
+        <div><div class="big" id="resTime">0.0s</div><div class="muted">Avg time</div></div>
+      </div>
+      <table id="resTable">
+        <thead><tr><th>#</th><th>Time</th><th>Your</th><th>Answer</th><th>Result</th><th>Subject</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </main>
+
+  <footer>
+    Tip: Use Spam Mode for fastest reps; instant feedback and auto‑advance help build recall speed, while the results table makes it easy to target mistakes next session.
+  </footer>
+
+  <input id="fileInput" type="file" accept=".json" class="hidden" />
+
+  <script>
+    // Minimal sample questions (replace or import your own)
+    const defaultBank = [
+      { id:1, subject:"General", question:"Which number is prime?", choices:["21","29","39","51"], correctIndex:1, explanation:"29 has no positive divisors other than 1 and itself." },
+      { id:2, subject:"General", question:"The capital of Canada is:", choices:["Toronto","Vancouver","Ottawa","Montreal"], correctIndex:2, explanation:"Ottawa is the capital of Canada." },
+      { id:3, subject:"General", question:"Acceleration due to gravity near Earth's surface is approximately:", choices:["3.7 m/s²","9.8 m/s²","1.6 m/s²","24.8 m/s²"], correctIndex:1, explanation:"Standard average is about 9.8 m/s² at sea level." },
+      { id:4, subject:"General", question:"DNA stands for:", choices:["Deoxyribonucleic acid","Deoxyriboprotein acid","Deoxyribonitric acid","Dioxyribonucleic acid"], correctIndex:0, explanation:"DNA expands to Deoxyribonucleic acid." },
+      { id:5, subject:"General", question:"Which gas is most abundant in Earth's atmosphere?", choices:["Oxygen","Nitrogen","Carbon Dioxide","Argon"], correctIndex:1, explanation:"Nitrogen makes up about 78% of the atmosphere." },
+      { id:6, subject:"General", question:"A vector quantity includes:", choices:["Magnitude only","Direction only","Magnitude and direction","Unit only"], correctIndex:2, explanation:"Vectors have both magnitude and direction." }
+    ];
+
+    let bank = JSON.parse(localStorage.getItem('mcq_bank')||'null') || defaultBank.slice();
+    let wrongSet = JSON.parse(localStorage.getItem('mcq_wrong')||'[]');
+    let flags = new Set();
+
+    const el = s => document.querySelector(s);
+    const els = s => document.querySelectorAll(s);
+
+    const subjectSel = el('#subjectSel');
+    const countInput = el('#countInput');
+    const instantCb = el('#instantCb');
+    const autonextCb = el('#autonextCb');
+    const shuffleCb = el('#shuffleCb');
+
+    const setupView = el('#setupView');
+    const quizView = el('#quizView');
+    const resultView = el('#resultView');
+
+    const qText = el('#qText');
+    const choicesBox = el('#choices');
+    const explainBox = el('#explainBox');
+
+    const qPos = el('#qPos');
+    const qTotal = el('#qTotal');
+    const streakEl = el('#streak');
+    const clock = el('#clock');
+    const scoreEl = el('#score');
+    const prog = el('#prog');
+
+    const resScore = el('#resScore');
+    const resCorrect = el('#resCorrect');
+    const resTime = el('#resTime');
+    const resTableBody = el('#resTable tbody');
+
+    const importBtn = el('#importBtn');
+    const exportWrongBtn = el('#exportWrongBtn');
+    const startBtn = el('#startBtn');
+    const endlessBtn = el('#endlessBtn');
+    const prevBtn = el('#prevBtn');
+    const nextBtn = el('#nextBtn');
+    const flagBtn = el('#flagBtn');
+    const finishBtn = el('#finishBtn');
+    const retryWrongBtn = el('#retryWrongBtn');
+    const newQuizBtn = el('#newQuizBtn');
+    const helpBtn = el('#helpBtn');
+    const fileInput = el('#fileInput');
+
+    function uniqueSubjects(list){
+      const s = Array.from(new Set(list.map(x=>x.subject||"General")));
+      return s.sort();
+    }
+
+    function refreshSubjects(){
+      const subs = uniqueSubjects(bank);
+      subjectSel.innerHTML = '';
+      const all = document.createElement('option');
+      all.value = '__all__';
+      all.textContent = `All subjects (${bank.length})`;
+      subjectSel.appendChild(all);
+      subs.forEach(sub=>{
+        const c = bank.filter(q=> (q.subject||"General")===sub).length;
+        const opt = document.createElement('option');
+        opt.value = sub;
+        opt.textContent = `${sub} (${c})`;
+        subjectSel.appendChild(opt);
+      });
+    }
+
+    function sample(arr, n){
+      if(n>=arr.length){ return arr.slice(); }
+      const a = arr.slice();
+      for(let i=a.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [a[i],a[j]]=[a[j],a[i]];
+      }
+      return a.slice(0,n);
+    }
+
+    function shuffle(arr){
+      const a=arr.slice();
+      for(let i=a.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [a[i],a[j]]=[a[j],a[i]];
+      }
+      return a;
+    }
+
+    let session = null;
+    function newSession({subset, endless=false}){
+      session = {
+        list: subset.map(q=>({
+          ...q,
+          choices: shuffle(q.choices).map((t,i)=>({t, i})),
+          correct: null, picked: null, time:0
+        })),
+        idx:0, correctCount:0, streak:0, start:performance.now(), lastTick:performance.now(),
+        totalTime:0, endless
+      };
+      qTotal.textContent = session.list.length;
+      showQuiz();
+      renderQ();
+      tick();
+    }
+
+    function tick(){
+      if(!session) return;
+      const now = performance.now();
+      const dt = (now - session.lastTick)/1000;
+      session.lastTick = now;
+      session.totalTime += dt;
+      const cur = session.list[session.idx];
+      if(cur){ cur.time += dt; }
+      clock.textContent = `${session.totalTime.toFixed(1)}s`;
+      requestAnimationFrame(tick);
+    }
+
+    function showSetup(){ setupView.classList.remove('hidden'); quizView.classList.add('hidden'); resultView.classList.add('hidden'); }
+    function showQuiz(){ setupView.classList.add('hidden'); quizView.classList.remove('hidden'); resultView.classList.add('hidden'); }
+    function showResult(){ setupView.classList.add('hidden'); quizView.classList.add('hidden'); resultView.classList.remove('hidden'); }
+
+    function renderQ(){
+      const cur = session.list[session.idx];
+      qPos.textContent = session.idx+1;
+      qText.textContent = cur.question;
+      choicesBox.innerHTML = '';
+      explainBox.innerHTML = '';
+      cur.choices.forEach((c,idx)=>{
+        const btn = document.createElement('button');
+        btn.className='choice';
+        btn.dataset.choice = idx;
+        btn.innerHTML = `<span class="pill" style="margin-right:8px">${String.fromCharCode(65+idx)}</span>${c.t}`;
+        btn.addEventListener('click', ()=>pick(idx));
+        choicesBox.appendChild(btn);
+      });
+      scoreEl.textContent = session.correctCount;
+      prog.style.width = `${((session.idx)/session.list.length)*100}%`;
+    }
+
+    function pick(idx){
+      const cur = session.list[session.idx];
+      if(cur.picked!==null) return;
+      cur.picked = idx;
+      const correctIdx = cur.choices.findIndex(o=> o.i === (cur.correctIndex ?? cur.correct_index ?? cur.answerIndex));
+      cur.correct = (idx===correctIdx);
+      if(cur.correct){ session.correctCount++; session.streak++; } else { session.streak=0; wrongSetAdd(cur); }
+      streakEl.textContent = session.streak;
+      Array.from(choicesBox.children).forEach((b,i)=>{
+        if(i===correctIdx) b.classList.add('correct');
+        if(i===idx && idx!==correctIdx) b.classList.add('wrong');
+      });
+      if(cur.explanation){
+        explainBox.textContent = cur.explanation;
+      }
+      if(instantCb.checked && autonextCb.checked){
+        setTimeout(()=>advance(1), 450);
+      }
+      localStorage.setItem('mcq_wrong', JSON.stringify(Array.from(new Set(wrongSet.map(w=>w.id))).map(id => bank.find(q=>q.id===id)).filter(Boolean)));
+    }
+
+    function advance(d){
+      const n = session.idx + d;
+      if(n>=0 && n<session.list.length){
+        session.idx = n;
+        renderQ();
+      }else if(n>=session.list.length && !session.endless){
+        finish();
+      }else if(session.endless){
+        session.list.push(...sample(bank, 1));
+        qTotal.textContent = session.list.length;
+        session.idx = session.list.length-1;
+        renderQ();
+      }
+    }
+
+    function finish(){
+      showResult();
+      const L = session.list;
+      const correct = L.filter(x=>x.correct).length;
+      const avg = L.reduce((s,x)=>s+x.time,0)/L.length;
+      resScore.textContent = `${Math.round((correct/L.length)*100)}%`;
+      resCorrect.textContent = correct;
+      resTime.textContent = `${avg.toFixed(1)}s`;
+      resTableBody.innerHTML = '';
+      L.forEach((x,i)=>{
+        const tr = document.createElement('tr');
+        const your = x.picked!=null ? String.fromCharCode(65+x.picked) : '-';
+        const answer = String.fromCharCode(65 + x.choices.findIndex(o=> o.i === (x.correctIndex ?? x.correct_index ?? x.answerIndex)));
+        const res = x.correct ? 'Correct' : 'Wrong';
+        tr.innerHTML = `<td>${i+1}</td><td>${x.time.toFixed(1)}s</td><td>${your}</td><td>${answer}</td><td class="${x.correct?'ok':'bad'}">${res}</td><td>${x.subject||'—'}</td>`;
+        resTableBody.appendChild(tr);
+      });
+      prog.style.width = `100%`;
+    }
+
+    function wrongSetAdd(q){
+      try{
+        if(!wrongSet.find(x=>x.id===q.id)){ wrongSet.push({id:q.id, ...q}); }
+      }catch(e){}
+    }
+
+    importBtn.addEventListener('click', ()=>fileInput.click());
+    fileInput.addEventListener('change', async (e)=>{
+      const f = e.target.files[0];
+      if(!f) return;
+      const text = await f.text();
+      try{
+        const data = JSON.parse(text);
+        if(!Array.isArray(data)) throw new Error('Root must be an array');
+        const normalized = data.map((q,idx)=>({
+          id: q.id ?? (10000+idx),
+          subject: q.subject ?? q.topic ?? 'General',
+          question: q.question ?? q.q ?? '',
+          choices: q.choices ?? q.options ?? [],
+          correctIndex: q.correctIndex ?? q.answerIndex ?? q.correct_index ?? 0,
+          explanation: q.explanation ?? q.explain ?? ''
+        })).filter(q=>q.question && Array.isArray(q.choices) && q.choices.length>=2);
+        if(normalized.length===0) throw new Error('No valid items found');
+        bank = normalized;
+        localStorage.setItem('mcq_bank', JSON.stringify(bank));
+        refreshSubjects();
+        alert(`Loaded ${bank.length} questions.`);
+      }catch(err){
+        alert('Invalid JSON: '+err.message);
+      }finally{
+        fileInput.value='';
+      }
+    });
+
+    exportWrongBtn.addEventListener('click', ()=>{
+      const data = JSON.stringify(wrongSet, null, 2);
+      const blob = new Blob([data], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'wrong-questions.json'; a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    startBtn.addEventListener('click', ()=>{
+      const subject = subjectSel.value;
+      let pool = bank;
+      if(subject !== '__all__'){ pool = bank.filter(q=>(q.subject||'General')===subject); }
+      if(shuffleCb.checked){ pool = shuffle(pool); }
+      const n = Math.max(1, Math.min(parseInt(countInput.value||'1',10), pool.length));
+      newSession({subset: pool.slice(0,n), endless:false});
+    });
+
+    endlessBtn.addEventListener('click', ()=>{
+      let pool = bank;
+      if(shuffleCb.checked){ pool = shuffle(pool); }
+      newSession({subset: pool.slice(0,1), endless:true});
+    });
+
+    prevBtn.addEventListener('click', ()=>advance(-1));
+    nextBtn.addEventListener('click', ()=>advance(1));
+    finishBtn.addEventListener('click', finish);
+    flagBtn.addEventListener('click', ()=>{
+      const cur = session.list[session.idx];
+      if(flags.has(cur.id)){ flags.delete(cur.id); flagBtn.textContent='Flag'; }
+      else { flags.add(cur.id); flagBtn.textContent='Flagged'; }
+    });
+
+    retryWrongBtn.addEventListener('click', ()=>{
+      const wrongIds = new Set(session.list.filter(x=>!x.correct).map(x=>x.id));
+      const subset = bank.filter(q=>wrongIds.has(q.id));
+      if(subset.length===0){ alert('No incorrect questions to retry.'); return; }
+      newSession({subset, endless:false});
+    });
+    newQuizBtn.addEventListener('click', ()=>{ showSetup(); });
+
+    helpBtn.addEventListener('click', ()=>{
+      alert([
+        'Shortcuts:',
+        '1–6: choose option',
+        'Enter: next question',
+        'Backspace: previous',
+        'S: toggle Spam Mode (start new endless run)',
+        'H: help'
+      ].join('\n'));
+    });
+
+    document.addEventListener('keydown', (e)=>{
+      if(!session) return;
+      if(e.key>='1' && e.key<='6'){
+        const i = parseInt(e.key,10)-1;
+        const btn = choicesBox.children[i];
+        if(btn) btn.click();
+      }else if(e.key==='Enter'){
+        nextBtn.click();
+      }else if(e.key==='Backspace'){
+        e.preventDefault(); prevBtn.click();
+      }else if(e.key.toLowerCase()==='s'){
+        endlessBtn.click();
+      }else if(e.key.toLowerCase()==='h'){
+        helpBtn.click();
+      }
+    });
+
+    refreshSubjects();
+  </script>
+</body>
+</html>
